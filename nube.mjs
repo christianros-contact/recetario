@@ -129,7 +129,7 @@ window.recetario = {
     const app = firebase.initializeApp(window.RECETARIO_FIREBASE, 'recetario');
     auth = app.auth(); store = app.firestore();
     // Igual que en MOTIV: en el iPhone la conexión normal puede quedarse colgada.
-    store.settings({ experimentalForceLongPolling: true, merge: true });
+    store.settings({ experimentalForceLongPolling: true });
     await store.enablePersistence({ synchronizeTabs: true }).catch(e => console.warn('Sin memoria local:', e.code));
     auth.onAuthStateChanged(u => {
       if (!u) { if (!user) login(); return; }

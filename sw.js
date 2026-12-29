@@ -6,6 +6,6 @@ const keep = async (req, res) => { if (res.ok) { const c = await caches.open(CAC
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (u.origin === location.origin) e.respondWith(fetch(e.request).then(r => keep(e.request, r)).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || Response.error()));
+  if (u.origin === location.origin) e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => keep(e.request, r)).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || Response.error()));
   else if ((u.host === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) || /^fonts\.(googleapis|gstatic)\.com$/.test(u.host)) e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(x => keep(e.request, x))));
 });
