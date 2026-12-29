@@ -120,7 +120,7 @@ export function makeRoutes({ data, save, putImage, dropImage }) {
         if (!it?.id) { if (name) next.push({ id: id(), name }); continue; }
         const f = next.find(x => x.id === it.id);
         if (!f) continue;
-        if (!name) throw new HttpError(400, `La carpeta "${f.name}" se ha quedado sin nombre. Escribe uno o bórrala con la ×.`);
+        if (!name) throw new HttpError(400, `La carpeta "${f.name}" se ha quedado sin nombre. Escribe uno o pulsa Borrar.`);
         f.name = name;
       }
       const seen = new Set();

@@ -47,6 +47,16 @@ const routes = makeRoutes({
   dropImage: async r => { images.delete(r.id); if (r.image) col.doc(`rec-i-${r.id}`).delete().catch(warn); },
 });
 
+// Las primeras cuentas nacieron con cuatro carpetas puestas. Si siguen tal cual, se quitan Comidas y Cenas; las recetas se quedan.
+function dropPresets() {
+  if (data.folders.slice(0, 4).map(f => f.name).join() !== 'Desayunos,Comidas,Cenas,Postres') return false;
+  const gone = data.folders.slice(1, 3).map(f => f.id);
+  data.folders = data.folders.filter(f => !gone.includes(f.id));
+  for (const r of data.recipes) r.folderIds = r.folderIds.filter(x => !gone.includes(x));
+  save();
+  return true;
+}
+
 function connect() {
   col = store.collection(`data/users/${user.uid}`);
   let started = false;
@@ -64,6 +74,7 @@ function connect() {
       }
     }
     if (changed) rebuild();
+    if (!snap.metadata.fromCache && dropPresets()) changed = true; // solo con los datos de la nube al día
     if (!started) {
       // Con la memoria del móvil vacía no se sabe aún si la cuenta es nueva: se espera a la nube.
       if (!docs.has('rec-main')) { if (snap.metadata.fromCache) return; data = { ...newData(), recipes: data.recipes, lists: data.lists }; save(); }

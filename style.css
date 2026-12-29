@@ -118,7 +118,10 @@ label > :is(input, select, textarea) { margin-top: 6px; font-weight: 400; font-s
 .folder-head h2 { font: italic 700 1.5rem var(--serif); margin-right: auto; }
 
 .bar-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; }
-.bar-title .link, .folder-head .link { min-height: 44px; }
+.folder-head .link { min-height: 44px; }
+.edit-dirs { background: var(--sun); } .edit-dirs:hover { background: var(--sun-2); }
+.names .link { min-height: 44px; padding-inline: 10px; }
+.names li:last-child .link { visibility: hidden; }
 .dirs { margin: 0 0 10px; color: var(--muted); } .dirs b { color: var(--ink); font-weight: 600; margin-right: 4px; }
 .names { list-style: none; margin: 16px 0 0; padding: 4px; display: grid; gap: 8px; max-height: 46vh; overflow: auto; }
 .names li { display: flex; align-items: center; gap: 4px; }

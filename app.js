@@ -35,7 +35,7 @@ const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const isHead = t => t.endsWith(':');
 const count = (items, one, many) => { const n = items.filter(t => !isHead(t)).length; return n ? plural(n, one, many) : `Sin ${many}`; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const ICONS = { heart: 'M12 20S4 15.2 4 9.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20Z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2', arrow: 'M7 17 17 7M8 7h9v9', back: 'M19 12H5m6-6-6 6 6 6', close: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4 4', bag: 'M6 8h12l1 12H5L6 8Zm3 0a3 3 0 0 1 6 0', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', pot: 'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6ZM2 10h20M9 6V4m6 2V4', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z', play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2 6 5 3-5 3V9Z' };
+const ICONS = { pencil: 'M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4', heart: 'M12 20S4 15.2 4 9.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20Z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2', arrow: 'M7 17 17 7M8 7h9v9', back: 'M19 12H5m6-6-6 6 6 6', close: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4 4', bag: 'M6 8h12l1 12H5L6 8Zm3 0a3 3 0 0 1 6 0', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', pot: 'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6ZM2 10h20M9 6V4m6 2V4', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z', play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2 6 5 3-5 3V9Z' };
 function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true');
@@ -86,11 +86,11 @@ function editFolders() {
     const input = h('input', { value: f?.name || '', maxLength: 40, placeholder: 'Nueva carpeta', 'aria-label': f ? `Nombre de la carpeta ${f.name}` : 'Nueva carpeta', enterkeyhint: 'next',
       oninput: () => { msg.textContent = ''; if (input.value.trim() && inputs().at(-1) === input) list.append(row()); },
       onkeydown: e => { if (e.key !== 'Enter' || !input.value.trim()) return; e.preventDefault(); inputs()[inputs().indexOf(input) + 1]?.focus(); } });
-    const li = h('li', {}, input, h('button', { type: 'button', className: 'x', title: 'Borrar carpeta', 'aria-label': f ? `Borrar la carpeta ${f.name}` : 'Quitar esta línea', onclick: () => {
+    const li = h('li', {}, input, h('button', { type: 'button', className: 'link danger', 'aria-label': f ? `Borrar la carpeta ${f.name}` : 'Quitar esta línea', onclick: () => {
       if (!f && inputs().at(-1) === input) { input.value = ''; input.focus(); return; }
       if (f) gone.push(f.id);
       li.remove(); inputs().at(-1).focus();
-    } }, '×'));
+    } }, 'Borrar'));
     li.folder = f;
     return li;
   };
@@ -106,7 +106,7 @@ function editFolders() {
     } catch (err) { msg.textContent = err.message; }
   } },
   h('h2', {}, db.folders.length ? 'Editar carpetas' : 'Crea tus carpetas'),
-  h('p', {}, db.folders.length ? 'Cambia los nombres, añade o borra. Si borras una carpeta, sus recetas no se pierden.' : 'Escribe las que tú quieras. Por ejemplo: Carnes, Pescados o Para el domingo. Podrás cambiarlas cuando quieras.'),
+  h('p', {}, db.folders.length ? 'Toca un nombre para cambiarlo. Si borras una carpeta, sus recetas no se pierden.' : 'Escribe las que tú quieras. Por ejemplo: Carnes, Pescados o Para el domingo. Podrás cambiarlas cuando quieras.'),
   list, msg,
   h('div', { className: 'actions' }, h('button', { type: 'button', className: 'btn', onclick: () => $dlg.close() }, db.folders.length ? 'Cancelar' : 'Ahora no'), h('button', { className: 'btn main' }, 'Guardar carpetas'))));
   $dlg.showModal();
@@ -134,7 +134,7 @@ function home() {
   results.append(...cards());
   return [save,
     h('section', { className: 'bar' },
-      h('div', { className: 'bar-head' }, h('div', { className: 'bar-title' }, h('h2', {}, 'Carpetas'), h('button', { className: 'link', id: 'edit-folders', onclick: editFolders }, db.folders.length ? 'Editar carpetas' : 'Crear mis carpetas')), db.recipes.length > 0 && h('div', { className: 'search' }, search, icon('search'))),
+      h('div', { className: 'bar-head' }, h('div', { className: 'bar-title' }, h('h2', {}, 'Carpetas'), h('button', { className: 'btn edit-dirs', id: 'edit-folders', onclick: editFolders }, icon('pencil'), db.folders.length ? 'Editar o borrar' : 'Crear mis carpetas')), db.recipes.length > 0 && h('div', { className: 'search' }, search, icon('search'))),
       h('div', { className: 'folders', role: 'group', 'aria-label': 'Carpetas' },
         chip('all', 'Todas', db.recipes.length), chip('fav', '♥ Favoritas', db.recipes.filter(r => r.fav).length), db.folders.map(f => chip(f.id, f.name, inFolder(f.id))),
         db.folders.length > 0 && loose > 0 && chip(null, 'Sin carpeta', loose),
@@ -198,7 +198,7 @@ function tour() {
     ['Esto es El recetario', 'Guarda aquí las recetas que ves en redes y cocínalas sin volver a buscar el vídeo.', () => h('span', { className: 'big' }, '🍳')],
     ['Pega el enlace', 'En la publicación pulsa Compartir y Copiar enlace. Pégalo aquí y pulsa Guardar: salen la foto, los ingredientes y los pasos.', () => [h('span', { className: 'fake-input' }, 'https://instagram.com/…'), h('span', { className: 'btn main' }, 'Guardar', icon('arrow'))]],
     ['Ordénalas a tu manera', 'Escribe tus propias carpetas y cámbialas cuando quieras. Una receta puede estar en varias. Con el corazón marcas tus favoritas.', () => [fake('Carnes', true), fake('Pescados'), fake('Para el domingo', true), h('span', { className: 'fav solo', 'aria-pressed': 'true' }, h('span', {}, icon('heart')))]],
-    ['Decide qué cocinar', 'En Qué cocino hoy, elige qué te apetece y cuánto tiempo tienes. Pulsa A cocinar y te propongo una de tus recetas.', () => [fake('Cenas', true), fake('30 min', true), h('span', { className: 'btn main' }, 'A cocinar', icon('pot'))]],
+    ['Decide qué cocinar', 'En Qué cocino hoy, elige qué te apetece y cuánto tiempo tienes. Pulsa A cocinar y te propongo una de tus recetas.', () => [fake('Pescados', true), fake('30 min', true), h('span', { className: 'btn main' }, 'A cocinar', icon('pot'))]],
     ['Y a la compra', 'Dentro de cada receta, Ir a comprar te hace la lista de ingredientes para ir marcando.', () => h('ul', { className: 'checks' }, [['3 huevos', true], ['200 g de harina', true], ['1 limón', false]].map(([t, on]) => h('li', { className: on ? 'done' : '' }, h('label', {}, h('input', { type: 'checkbox', checked: on, tabIndex: -1 }), emoji(t), h('span', {}, t)))))],
   ];
   let i = 0;
@@ -298,7 +298,8 @@ function recipePage(id) {
         fact('play', h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, `Ver en ${r.site}`)), fact('clock', h('button', { className: 'link', id: 'time', onclick: setTime }, timeText(r) || 'Poner tiempo'))),
       h('p', { className: 'dirs' }, h('b', {}, 'Carpetas'), db.folders.length ? ' Marca todas las que quieras.' : ' Crea la primera para ordenarla.'),
       h('div', { className: 'folders', role: 'group', 'aria-label': 'Carpetas de esta receta' }, db.folders.map(f => dir(f.id, f.name)),
-        h('button', { className: 'folder new', onclick: run(async () => { const f = await newFolder(); if (f) await patchRecipe(r, { folder: f.id, on: true }); }) }, '+ Nueva carpeta')),
+        h('button', { className: 'folder new', onclick: run(async () => { const f = await newFolder(); if (f) await patchRecipe(r, { folder: f.id, on: true }); }) }, '+ Nueva carpeta'),
+        db.folders.length > 0 && h('button', { className: 'folder new', onclick: editFolders }, 'Editar carpetas')),
       h('div', { className: 'actions' },
         r.ingredients.length > 0 && h('button', { className: 'btn main', onclick: () => goShopping(r) }, icon('bag'), 'Ir a comprar'),
         h('button', { className: 'btn', onclick: () => { ui.editing = true; render(); } }, 'Editar'),
