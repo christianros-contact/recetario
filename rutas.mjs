@@ -5,7 +5,12 @@ import { guessMinutes } from './parse.mjs';
 import { readRecipe, toSpanish } from './idioma.mjs';
 
 const id = () => crypto.randomUUID().slice(0, 8);
-export const newData = () => ({ folders: ['Desayunos', 'Comidas', 'Cenas', 'Postres'].map(name => ({ id: id(), name })), recipes: [], lists: [] });
+export const newData = () => ({ folders: [], recipes: [], lists: [] }); // las carpetas las escribe cada persona
+// Antes cada receta tenía una sola carpeta (folderId); ahora puede estar en varias.
+export function upgrade(d) {
+  for (const r of d.recipes) { r.folderIds ??= r.folderId ? [r.folderId] : []; delete r.folderId; }
+  return d;
+}
 
 export class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -13,7 +18,11 @@ const linesOf = v => (Array.isArray(v) ? v : []).map(x => str(x, 2000)).filter(B
 
 export function makeRoutes({ data, save, putImage, dropImage }) {
   const need = (arr, key, what) => arr.find(x => x.id === key) ?? (() => { throw new HttpError(404, `${what} ya no existe.`); })();
-  const folderId = v => (data().folders.some(f => f.id === v) ? v : null);
+  const isFolder = v => data().folders.some(f => f.id === v);
+  const setFolder = (r, key, on) => { if (!isFolder(key)) return; r.folderIds = r.folderIds.filter(x => x !== key); if (on) r.folderIds.push(key); };
+  // Si el enlace ya estaba guardado, se añade a la carpeta elegida.
+  const known = async (r, key) => { if (isFolder(key) && !r.folderIds.includes(key)) { setFolder(r, key, true); await save(); } return { recipe: r, duplicate: true }; };
+  const setAside = (r, gone) => { r.folderIds = r.folderIds.filter(x => !gone.includes(x)); };
   const buildItems = r => {
     let group = '';
     return r.ingredients.flatMap(t => {
@@ -27,11 +36,11 @@ export function makeRoutes({ data, save, putImage, dropImage }) {
     'POST recipes': async b => {
       const url = normalizeLink(b.url);
       const dup = data().recipes.find(r => r.url === url);
-      if (dup) return { recipe: dup, duplicate: true };
+      if (dup) return known(dup, b.folderId);
       const x = await extract(url);
       const again = data().recipes.find(r => r.url === url);
-      if (again) return { recipe: again, duplicate: true };
-      const recipe = { id: id(), url, site: x.site, title: x.title, folderId: folderId(b.folderId), ingredients: x.ingredients, steps: x.steps, minutes: x.minutes, timeBy: x.timeBy, fav: false, foreign: x.foreign, text: x.text, image: '', createdAt: new Date().toISOString() };
+      if (again) return known(again, b.folderId);
+      const recipe = { id: id(), url, site: x.site, title: x.title, folderIds: isFolder(b.folderId) ? [b.folderId] : [], ingredients: x.ingredients, steps: x.steps, minutes: x.minutes, timeBy: x.timeBy, fav: false, foreign: x.foreign, text: x.text, image: '', createdAt: new Date().toISOString() };
       if (x.image) {
         try {
           const img = await downloadImage(x.image);
@@ -45,7 +54,7 @@ export function makeRoutes({ data, save, putImage, dropImage }) {
     'PATCH recipes': async (b, key) => {
       const r = need(data().recipes, key, 'Esta receta');
       if ('title' in b) r.title = str(b.title, 200) || r.title;
-      if ('folderId' in b) r.folderId = folderId(b.folderId);
+      if ('folder' in b) setFolder(r, b.folder, !!b.on);
       if ('ingredients' in b) r.ingredients = linesOf(b.ingredients);
       if ('steps' in b) { r.steps = linesOf(b.steps); if (r.timeBy === 'aprox') r.minutes = guessMinutes(r.steps, r.text); }
       if ('fav' in b) r.fav = !!b.fav;
@@ -99,9 +108,27 @@ export function makeRoutes({ data, save, putImage, dropImage }) {
     'DELETE folders': async (_, key) => {
       need(data().folders, key, 'Esta carpeta');
       data().folders = data().folders.filter(f => f.id !== key);
-      for (const r of data().recipes) if (r.folderId === key) r.folderId = null;
+      for (const r of data().recipes) setAside(r, [key]);
       await save();
       return {};
+    },
+    // Ventana "Editar carpetas": cambia nombres, añade y borra de una vez.
+    'POST organize': async b => {
+      const gone = Array.isArray(b.remove) ? b.remove : [], next = data().folders.filter(f => !gone.includes(f.id)).map(f => ({ ...f }));
+      for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 200)) {
+        const name = str(it?.name, 40);
+        if (!it?.id) { if (name) next.push({ id: id(), name }); continue; }
+        const f = next.find(x => x.id === it.id);
+        if (!f) continue;
+        if (!name) throw new HttpError(400, `La carpeta "${f.name}" se ha quedado sin nombre. Escribe uno o bórrala con la ×.`);
+        f.name = name;
+      }
+      const seen = new Set();
+      for (const { name } of next) { const k = name.toLowerCase(); if (seen.has(k)) throw new HttpError(400, `Tienes dos carpetas que se llaman "${name}".`); seen.add(k); }
+      data().folders = next;
+      for (const r of data().recipes) setAside(r, gone);
+      await save();
+      return { folders: next };
     },
 
     // "Ir a comprar": abre la lista de la receta o la crea. reset la rehace desde cero.

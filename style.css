@@ -117,6 +117,13 @@ label > :is(input, select, textarea) { margin-top: 6px; font-weight: 400; font-s
 .folder-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
 .folder-head h2 { font: italic 700 1.5rem var(--serif); margin-right: auto; }
 
+.bar-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; }
+.bar-title .link, .folder-head .link { min-height: 44px; }
+.dirs { margin: 0 0 10px; color: var(--muted); } .dirs b { color: var(--ink); font-weight: 600; margin-right: 4px; }
+.names { list-style: none; margin: 16px 0 0; padding: 4px; display: grid; gap: 8px; max-height: 46vh; overflow: auto; }
+.names li { display: flex; align-items: center; gap: 4px; }
+.manage .err { color: var(--red); font-weight: 500; margin-top: 10px; } .manage .err:empty { display: none; }
+
 /* Tarjetas */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
 .grid li { position: relative; }
@@ -217,7 +224,7 @@ dialog::backdrop { background: rgb(16 36 58 / .72); }
 dialog h2 { font-size: 1.3rem; margin-bottom: 10px; }
 dialog p { margin: 0 0 6px; }
 dialog .actions { justify-content: flex-end; margin-top: 20px; }
-#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 12px 22px; border-radius: 99px; font-weight: 500; max-width: calc(100vw - 32px); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 12px 22px; border-radius: 99px; font-weight: 500; width: max-content; max-width: calc(100vw - 32px); opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.on { opacity: 1; }
 
 @media (max-width: 1020px) { .hero { gap: 28px; } .hero form { grid-template-columns: 1fr; } }

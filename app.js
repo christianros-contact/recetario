@@ -28,7 +28,9 @@ let toastTimer;
 function toast(t) { $toast.textContent = t; $toast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $toast.classList.remove('on'), 3200); }
 const run = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
 const put = (key, item) => { const i = db[key].findIndex(x => x.id === item.id); if (i < 0) db[key].unshift(item); else db[key][i] = item; };
-const folderName = id => db.folders.find(f => f.id === id)?.name || 'Sin carpeta';
+const folderName = id => db.folders.find(f => f.id === id)?.name;
+const foldersOf = r => db.folders.filter(f => r.folderIds.includes(f.id)); // una receta puede estar en varias
+const folderNames = r => foldersOf(r).map(f => f.name).join(', ');
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const isHead = t => t.endsWith(':');
 const count = (items, one, many) => { const n = items.filter(t => !isHead(t)).length; return n ? plural(n, one, many) : `Sin ${many}`; };
@@ -76,6 +78,40 @@ async function newFolder() {
   db.folders.push(folder);
   return folder;
 }
+// Ventana para escribir las carpetas propias: siempre hay una línea vacía al final para añadir otra.
+function editFolders() {
+  const gone = [], list = h('ul', { className: 'names' }), msg = h('p', { className: 'login-msg err', role: 'alert' });
+  const inputs = () => [...list.querySelectorAll('input')];
+  const row = f => {
+    const input = h('input', { value: f?.name || '', maxLength: 40, placeholder: 'Nueva carpeta', 'aria-label': f ? `Nombre de la carpeta ${f.name}` : 'Nueva carpeta', enterkeyhint: 'next',
+      oninput: () => { msg.textContent = ''; if (input.value.trim() && inputs().at(-1) === input) list.append(row()); },
+      onkeydown: e => { if (e.key !== 'Enter' || !input.value.trim()) return; e.preventDefault(); inputs()[inputs().indexOf(input) + 1]?.focus(); } });
+    const li = h('li', {}, input, h('button', { type: 'button', className: 'x', title: 'Borrar carpeta', 'aria-label': f ? `Borrar la carpeta ${f.name}` : 'Quitar esta línea', onclick: () => {
+      if (!f && inputs().at(-1) === input) { input.value = ''; input.focus(); return; }
+      if (f) gone.push(f.id);
+      li.remove(); inputs().at(-1).focus();
+    } }, '×'));
+    li.folder = f;
+    return li;
+  };
+  list.append(...db.folders.map(row), row());
+  $dlg.className = 'manage'; $dlg.onclose = null;
+  $dlg.replaceChildren(h('form', { onsubmit: async e => {
+    e.preventDefault();
+    try {
+      const { folders } = await api('POST', 'organize', { items: [...list.children].map(li => ({ id: li.folder?.id, name: li.querySelector('input').value })), remove: gone });
+      db.folders = folders;
+      if (gone.includes(ui.folder)) ui.folder = 'all';
+      $dlg.close(); render(); toast('Carpetas guardadas');
+    } catch (err) { msg.textContent = err.message; }
+  } },
+  h('h2', {}, db.folders.length ? 'Editar carpetas' : 'Crea tus carpetas'),
+  h('p', {}, db.folders.length ? 'Cambia los nombres, añade o borra. Si borras una carpeta, sus recetas no se pierden.' : 'Escribe las que tú quieras. Por ejemplo: Carnes, Pescados o Para el domingo. Podrás cambiarlas cuando quieras.'),
+  list, msg,
+  h('div', { className: 'actions' }, h('button', { type: 'button', className: 'btn', onclick: () => $dlg.close() }, db.folders.length ? 'Cancelar' : 'Ahora no'), h('button', { className: 'btn main' }, 'Guardar carpetas'))));
+  $dlg.showModal();
+  if (!db.folders.length) inputs()[0].focus();
+}
 /* ---------- inicio ---------- */
 function home() {
   const msg = h('p', { className: `msg ${ui.busy ? 'busy' : 'err'}`, role: 'status', hidden: !ui.busy && !ui.msg }, ui.busy ? 'Leyendo la receta. Tarda unos segundos…' : ui.msg);
@@ -87,10 +123,10 @@ function home() {
     h('form', { onsubmit: e => { e.preventDefault(); addRecipe(); } },
       h('label', {}, 'Enlace de la receta', url),
       h('button', { className: 'btn main', disabled: ui.busy }, ui.busy ? 'Guardando…' : ['Guardar', icon('arrow')])),
-    h('p', { className: 'where', hidden: ui.busy || !!ui.msg }, target ? ['Se guardará en ', h('b', {}, target.name), '.'] : 'Toca una carpeta de abajo si quieres guardarla ahí.'),
+    h('p', { className: 'where', hidden: ui.busy || !!ui.msg }, target ? ['Se guardará en ', h('b', {}, target.name), '. Después puedes añadirla a más carpetas.'] : db.folders.length ? 'Toca una carpeta de abajo si quieres guardarla ahí.' : 'Crea abajo tus carpetas para ordenarlas a tu manera.'),
     msg), cookPanel());
 
-  const inFolder = id => db.recipes.filter(r => r.folderId === id).length;
+  const inFolder = id => db.recipes.filter(r => inPlace(r, id)).length;
   const chip = (id, name, n) => pill(`dir-${id}`, name, ui.folder === id, () => { ui.folder = id; render(); }, n);
   const loose = inFolder(null);
   const results = h('div');
@@ -98,17 +134,17 @@ function home() {
   results.append(...cards());
   return [save,
     h('section', { className: 'bar' },
-      h('div', { className: 'bar-head' }, h('h2', {}, 'Carpetas'), db.recipes.length > 0 && h('div', { className: 'search' }, search, icon('search'))),
+      h('div', { className: 'bar-head' }, h('div', { className: 'bar-title' }, h('h2', {}, 'Carpetas'), h('button', { className: 'link', id: 'edit-folders', onclick: editFolders }, db.folders.length ? 'Editar carpetas' : 'Crear mis carpetas')), db.recipes.length > 0 && h('div', { className: 'search' }, search, icon('search'))),
       h('div', { className: 'folders', role: 'group', 'aria-label': 'Carpetas' },
         chip('all', 'Todas', db.recipes.length), chip('fav', '♥ Favoritas', db.recipes.filter(r => r.fav).length), db.folders.map(f => chip(f.id, f.name, inFolder(f.id))),
-        loose > 0 && chip(null, 'Sin carpeta', loose),
+        db.folders.length > 0 && loose > 0 && chip(null, 'Sin carpeta', loose),
         h('button', { className: 'folder new', onclick: run(async () => { const f = await newFolder(); if (f) { ui.folder = f.id; render(); } }) }, '+ Nueva carpeta'))),
     results, cloud?.account()];
 }
 
 /* ---------- qué cocino hoy ---------- */
 const TIMES = [[15, '15 min'], [30, '30 min'], [60, '1 hora'], [120, '2 horas'], [Infinity, 'Sin prisa']];
-const inPlace = (r, where) => where === 'all' || (where === 'fav' ? r.fav : r.folderId === where);
+const inPlace = (r, where) => where === 'all' || (where === 'fav' ? r.fav : where ? r.folderIds.includes(where) : !foldersOf(r).length);
 
 function cookPanel() {
   if (!['all', 'fav'].includes(ui.what) && !db.folders.some(f => f.id === ui.what)) ui.what = 'all';
@@ -161,7 +197,7 @@ function tour() {
   const slides = [
     ['Esto es El recetario', 'Guarda aquí las recetas que ves en redes y cocínalas sin volver a buscar el vídeo.', () => h('span', { className: 'big' }, '🍳')],
     ['Pega el enlace', 'En la publicación pulsa Compartir y Copiar enlace. Pégalo aquí y pulsa Guardar: salen la foto, los ingredientes y los pasos.', () => [h('span', { className: 'fake-input' }, 'https://instagram.com/…'), h('span', { className: 'btn main' }, 'Guardar', icon('arrow'))]],
-    ['Ordénalas a tu manera', 'Toca una carpeta antes de guardar y la receta irá ahí. Puedes crear las que quieras. Con el corazón marcas tus favoritas.', () => [fake('Cenas'), fake('Postres', true), fake('+ Nueva carpeta'), h('span', { className: 'fav solo', 'aria-pressed': 'true' }, h('span', {}, icon('heart')))]],
+    ['Ordénalas a tu manera', 'Escribe tus propias carpetas y cámbialas cuando quieras. Una receta puede estar en varias. Con el corazón marcas tus favoritas.', () => [fake('Carnes', true), fake('Pescados'), fake('Para el domingo', true), h('span', { className: 'fav solo', 'aria-pressed': 'true' }, h('span', {}, icon('heart')))]],
     ['Decide qué cocinar', 'En Qué cocino hoy, elige qué te apetece y cuánto tiempo tienes. Pulsa A cocinar y te propongo una de tus recetas.', () => [fake('Cenas', true), fake('30 min', true), h('span', { className: 'btn main' }, 'A cocinar', icon('pot'))]],
     ['Y a la compra', 'Dentro de cada receta, Ir a comprar te hace la lista de ingredientes para ir marcando.', () => h('ul', { className: 'checks' }, [['3 huevos', true], ['200 g de harina', true], ['1 limón', false]].map(([t, on]) => h('li', { className: on ? 'done' : '' }, h('label', {}, h('input', { type: 'checkbox', checked: on, tabIndex: -1 }), emoji(t), h('span', {}, t)))))],
   ];
@@ -178,7 +214,7 @@ function tour() {
     $dlg.querySelector('.tour-foot .main').focus();
   };
   $dlg.className = 'tour';
-  $dlg.onclose = run(async () => { if (!db.tourSeen) { db.tourSeen = true; await api('POST', 'tour'); } });
+  $dlg.onclose = run(async () => { if (!db.tourSeen) { db.tourSeen = true; await api('POST', 'tour'); if (!db.folders.length) editFolders(); } });
   $dlg.showModal();
   draw();
 }
@@ -194,23 +230,21 @@ function cards() {
       if (name) { put('folders', (await api('PATCH', `folders/${folder.id}`, { name })).folder); render(); }
     }) }, 'Cambiar nombre'),
     h('button', { className: 'link danger', onclick: run(async () => {
-      const n = db.recipes.filter(r => r.folderId === folder.id).length;
-      if (!await ask({ title: `¿Borrar la carpeta ${folder.name}?`, text: n ? `No pierdes nada: ${plural(n, 'receta pasa', 'recetas pasan')} a "Sin carpeta".` : 'La carpeta está vacía.', ok: 'Borrar carpeta', danger: true })) return;
+      if (!await ask({ title: `¿Borrar la carpeta ${folder.name}?`, text: 'Solo se borra la carpeta. Sus recetas no se pierden.', ok: 'Borrar carpeta', danger: true })) return;
       await api('DELETE', `folders/${folder.id}`);
       db.folders = db.folders.filter(f => f !== folder);
-      db.recipes.forEach(r => { if (r.folderId === folder.id) r.folderId = null; });
       ui.folder = 'all';
       render();
     }) }, 'Borrar carpeta'));
   const body = list.length
     ? h('ul', { className: 'grid' }, list.map(r => h('li', {}, h('a', { className: 'card', href: `#/receta/${r.id}` }, pic(r), h('div', { className: 'card-text' },
-      h('h3', {}, r.title), h('p', { className: 'in' }, folderName(r.folderId)),
+      h('h3', {}, r.title), h('p', { className: 'in' }, folderNames(r) || 'Sin carpeta'),
       h('p', { className: 'n' }, count(r.ingredients, 'ingrediente', 'ingredientes')), h('p', {}, count(r.steps, 'paso', 'pasos')), h('p', {}, timeText(r) || r.site))), favButton(r, 'on-card'),
       r.ingredients.length > 0 && h('button', { className: 'plus', title: 'Ir a comprar', 'aria-label': `Ir a comprar: ${r.title}`, onclick: () => goShopping(r) }, h('span', {}, icon('plus'))))))
     : h('div', { className: 'empty' }, words.length
       ? [h('h2', {}, 'No hay ninguna receta con eso'), h('p', {}, 'Prueba con otra palabra o busca en Todas.')]
       : ui.folder === 'fav' && db.recipes.length ? [h('h2', {}, 'Aún no tienes favoritas'), h('p', {}, 'Pulsa el corazón en la foto de una receta para tenerla aquí.')]
-      : [h('h2', {}, folder ? 'Esta carpeta está vacía' : 'Aún no tienes recetas'), h('p', {}, 'En la publicación, pulsa Compartir y Copiar enlace. Después pégalo arriba.')]);
+      : [h('h2', {}, folder ? 'Esta carpeta está vacía' : 'Aún no tienes recetas'), h('p', {}, folder && db.recipes.length ? 'Abre una receta y marca esta carpeta, o pega arriba un enlace nuevo.' : 'En la publicación, pulsa Compartir y Copiar enlace. Después pégalo arriba.')]);
   return head ? [head, body] : [body];
 }
 
@@ -222,7 +256,8 @@ async function addRecipe() {
     const { recipe, duplicate } = await api('POST', 'recipes', { url: ui.url, folderId: ui.folder });
     put('recipes', recipe);
     ui.url = ''; ui.busy = false;
-    toast(duplicate ? `Ya la tenías en ${folderName(recipe.folderId)}` : recipe.folderId ? `Guardada en ${folderName(recipe.folderId)}` : 'Guardada. Elige su carpeta');
+    const names = folderNames(recipe);
+    toast(duplicate ? `Ya la tenías${names && `. Está en ${names}`}` : names ? `Guardada en ${names}` : 'Guardada. Elige sus carpetas');
     location.hash = `#/receta/${recipe.id}`;
   } catch (e) { ui.busy = false; ui.msg = e.message; if (route().name === 'home') render(); else toast(e.message); }
 }
@@ -252,7 +287,7 @@ function recipePage(id) {
     const v = await ask({ title: '¿Cuánto se tarda?', text: 'Cuenta también el horno y el reposo.', input: 'Minutos', type: 'number', value: r.minutes || '', ok: 'Guardar tiempo' });
     if (v) await patchRecipe(r, { minutes: v });
   });
-  const dir = (id, name) => pill(`dir-${id}`, name, r.folderId === id, run(() => patchRecipe(r, { folderId: r.folderId === id ? null : id })));
+  const dir = (id, name) => { const on = r.folderIds.includes(id); return pill(`dir-${id}`, on ? ['✓ ', name] : name, on, run(() => patchRecipe(r, { folder: id, on: !on }))); };
   const fact = (name, ...kids) => h('div', { className: 'fact' }, h('i', {}, icon(name)), kids);
   return [h('article', { className: 'recipe' },
     h('div', { className: 'photo' }, pic(r), h('a', { className: 'glass', href: '#/', 'aria-label': 'Volver a las recetas' }, icon('close')), favButton(r, 'on-photo')),
@@ -261,8 +296,9 @@ function recipePage(id) {
       h('div', { className: 'facts' },
         fact('list', count(r.ingredients, 'ingrediente', 'ingredientes')), fact('pot', count(r.steps, 'paso', 'pasos')),
         fact('play', h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, `Ver en ${r.site}`)), fact('clock', h('button', { className: 'link', id: 'time', onclick: setTime }, timeText(r) || 'Poner tiempo'))),
-      h('div', { className: 'folders', role: 'group', 'aria-label': 'Carpeta de esta receta' }, db.folders.map(f => dir(f.id, f.name)),
-        h('button', { className: 'folder new', onclick: run(async () => { const f = await newFolder(); if (f) await patchRecipe(r, { folderId: f.id }); }) }, '+ Nueva carpeta')),
+      h('p', { className: 'dirs' }, h('b', {}, 'Carpetas'), db.folders.length ? ' Marca todas las que quieras.' : ' Crea la primera para ordenarla.'),
+      h('div', { className: 'folders', role: 'group', 'aria-label': 'Carpetas de esta receta' }, db.folders.map(f => dir(f.id, f.name)),
+        h('button', { className: 'folder new', onclick: run(async () => { const f = await newFolder(); if (f) await patchRecipe(r, { folder: f.id, on: true }); }) }, '+ Nueva carpeta')),
       h('div', { className: 'actions' },
         r.ingredients.length > 0 && h('button', { className: 'btn main', onclick: () => goShopping(r) }, icon('bag'), 'Ir a comprar'),
         h('button', { className: 'btn', onclick: () => { ui.editing = true; render(); } }, 'Editar'),

@@ -1,6 +1,6 @@
 // Versión web: entra con la cuenta de Firebase y guarda cada receta en la nube.
 // Usa la misma cuenta que MOTIV. Los documentos empiezan por "rec-" para no mezclarse con los suyos.
-import { makeRoutes, newData, HttpError } from './rutas.mjs';
+import { makeRoutes, newData, upgrade, HttpError } from './rutas.mjs';
 import { LinkError } from './red.mjs';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -25,7 +25,7 @@ const newest = (a, b) => (b.createdAt || '').localeCompare(a.createdAt || '');
 function rebuild() {
   const kind = k => [...docs].filter(([id]) => id.startsWith(k)).map(([, d]) => d.value).sort(newest);
   const main = docs.get('rec-main')?.value;
-  data = { folders: main?.folders || [], tourSeen: !!main?.tourSeen, recipes: kind('rec-r-'), lists: kind('rec-l-') };
+  data = upgrade({ folders: main?.folders || [], tourSeen: !!main?.tourSeen, recipes: kind('rec-r-'), lists: kind('rec-l-') });
 }
 const warn = e => { console.error(e); const t = document.getElementById('toast'); t.textContent = 'No he podido guardar ese cambio en la nube.'; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4000); };
 
