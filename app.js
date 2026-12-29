@@ -35,7 +35,7 @@ const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const isHead = t => t.endsWith(':');
 const count = (items, one, many) => { const n = items.filter(t => !isHead(t)).length; return n ? plural(n, one, many) : `Sin ${many}`; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const ICONS = { pencil: 'M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4', heart: 'M12 20S4 15.2 4 9.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20Z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2', arrow: 'M7 17 17 7M8 7h9v9', back: 'M19 12H5m6-6-6 6 6 6', close: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4 4', bag: 'M6 8h12l1 12H5L6 8Zm3 0a3 3 0 0 1 6 0', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', pot: 'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6ZM2 10h20M9 6V4m6 2V4', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z', play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2 6 5 3-5 3V9Z' };
+const ICONS = { link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1', pencil: 'M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4', heart: 'M12 20S4 15.2 4 9.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20Z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2', arrow: 'M7 17 17 7M8 7h9v9', back: 'M19 12H5m6-6-6 6 6 6', close: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4 4', bag: 'M6 8h12l1 12H5L6 8Zm3 0a3 3 0 0 1 6 0', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', pot: 'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6ZM2 10h20M9 6V4m6 2V4', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z', play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2 6 5 3-5 3V9Z' };
 function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true');
@@ -49,6 +49,9 @@ function emoji(text) {
   for (const [re, e] of FOOD) { const i = t.search(re); if (i >= 0 && i < at) { at = i; best = e; } }
   return h('span', { className: 'emo', 'aria-hidden': 'true' }, best);
 }
+// Señal para las recetas de las que solo se tiene el enlace, sin ingredientes.
+const onlyLink = r => !r.ingredients.some(t => !isHead(t));
+const linkTag = r => onlyLink(r) && h('span', { className: 'only-link' }, icon('link'), 'Solo link');
 const goShopping = run(async r => { put('lists', (await api('POST', 'lists', { recipeId: r.id })).list); location.hash = `#/compra/${r.id}`; });
 const duration = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 const timeText = r => (r.minutes ? `${r.timeBy === 'aprox' ? 'Aprox. ' : ''}${duration(r.minutes)}` : '');
@@ -119,7 +122,7 @@ function home() {
   const target = db.folders.find(f => f.id === ui.folder);
   const save = h('section', { className: 'hero' }, h('div', { className: 'save' },
     h('h1', {}, h('em', {}, 'Tus recetas'), ' siempre a mano.'),
-    h('p', {}, 'Pega el enlace de Instagram, TikTok, YouTube, Facebook, Pinterest o una web. La foto, los ingredientes y los pasos se guardan solos.'),
+    h('p', {}, 'Pega el enlace de Instagram, TikTok, YouTube, Facebook, Pinterest o una web. La foto, los ingredientes y los pasos se guardan solos. Si no los encuentro, te guardo el enlace.'),
     h('form', { onsubmit: e => { e.preventDefault(); addRecipe(); } },
       h('label', {}, 'Enlace de la receta', url),
       h('button', { className: 'btn main', disabled: ui.busy }, ui.busy ? 'Guardando…' : ['Guardar', icon('arrow')])),
@@ -182,7 +185,7 @@ function cookNow() {
     const r = queue[i % queue.length];
     lastPick = r.id;
     show(pic(r), h('p', { className: 'today' }, 'Hoy toca'), h('h2', {}, r.title),
-      h('p', { className: 'sub' }, [timeText(r) || 'Sin tiempo anotado', count(r.ingredients, 'ingrediente', 'ingredientes')].join(' · ')),
+      h('p', { className: 'sub' }, [timeText(r) || 'Sin tiempo anotado', onlyLink(r) ? 'Solo link' : count(r.ingredients, 'ingrediente', 'ingredientes')].join(' · ')),
       note && h('p', { className: 'note' }, note),
       h('div', { className: 'actions' },
         queue.length > 1 ? h('button', { className: 'btn', onclick: () => { i++; draw(); } }, 'Otra') : shut('Cerrar'),
@@ -239,7 +242,7 @@ function cards() {
   const body = list.length
     ? h('ul', { className: 'grid' }, list.map(r => h('li', {}, h('a', { className: 'card', href: `#/receta/${r.id}` }, pic(r), h('div', { className: 'card-text' },
       h('h3', {}, r.title), h('p', { className: 'in' }, folderNames(r) || 'Sin carpeta'),
-      h('p', { className: 'n' }, count(r.ingredients, 'ingrediente', 'ingredientes')), h('p', {}, count(r.steps, 'paso', 'pasos')), h('p', {}, timeText(r) || r.site))), favButton(r, 'on-card'),
+      onlyLink(r) ? h('p', { className: 'n' }, r.site) : [h('p', { className: 'n' }, count(r.ingredients, 'ingrediente', 'ingredientes')), h('p', {}, count(r.steps, 'paso', 'pasos')), h('p', {}, timeText(r) || r.site)])), favButton(r, 'on-card'), linkTag(r),
       r.ingredients.length > 0 && h('button', { className: 'plus', title: 'Ir a comprar', 'aria-label': `Ir a comprar: ${r.title}`, onclick: () => goShopping(r) }, h('span', {}, icon('plus'))))))
     : h('div', { className: 'empty' }, words.length
       ? [h('h2', {}, 'No hay ninguna receta con eso'), h('p', {}, 'Prueba con otra palabra o busca en Todas.')]
@@ -257,7 +260,7 @@ async function addRecipe() {
     put('recipes', recipe);
     ui.url = ''; ui.busy = false;
     const names = folderNames(recipe);
-    toast(duplicate ? `Ya la tenías${names && `. Está en ${names}`}` : names ? `Guardada en ${names}` : 'Guardada. Elige sus carpetas');
+    toast(!duplicate && onlyLink(recipe) ? `Guardado solo el link${names && ` en ${names}`}` : duplicate ? `Ya la tenías${names && `. Está en ${names}`}` : names ? `Guardada en ${names}` : 'Guardada. Elige sus carpetas');
     location.hash = `#/receta/${recipe.id}`;
   } catch (e) { ui.busy = false; ui.msg = e.message; if (route().name === 'home') render(); else toast(e.message); }
 }
@@ -292,16 +295,16 @@ function recipePage(id) {
   return [h('article', { className: 'recipe' },
     h('div', { className: 'photo' }, pic(r), h('a', { className: 'glass', href: '#/', 'aria-label': 'Volver a las recetas' }, icon('close')), favButton(r, 'on-photo')),
     h('div', { className: 'sheet' },
-      h('h1', {}, r.title),
+      linkTag(r), h('h1', {}, r.title),
       h('div', { className: 'facts' },
-        fact('list', count(r.ingredients, 'ingrediente', 'ingredientes')), fact('pot', count(r.steps, 'paso', 'pasos')),
+        !onlyLink(r) && fact('list', count(r.ingredients, 'ingrediente', 'ingredientes')), (!onlyLink(r) || r.steps.length > 0) && fact('pot', count(r.steps, 'paso', 'pasos')),
         fact('play', h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, `Ver en ${r.site}`)), fact('clock', h('button', { className: 'link', id: 'time', onclick: setTime }, timeText(r) || 'Poner tiempo'))),
       h('p', { className: 'dirs' }, h('b', {}, 'Carpetas'), db.folders.length ? ' Marca todas las que quieras.' : ' Crea la primera para ordenarla.'),
       h('div', { className: 'folders', role: 'group', 'aria-label': 'Carpetas de esta receta' }, db.folders.map(f => dir(f.id, f.name)),
         h('button', { className: 'folder new', onclick: run(async () => { const f = await newFolder(); if (f) await patchRecipe(r, { folder: f.id, on: true }); }) }, '+ Nueva carpeta'),
         db.folders.length > 0 && h('button', { className: 'folder new', onclick: editFolders }, 'Editar carpetas')),
       h('div', { className: 'actions' },
-        r.ingredients.length > 0 && h('button', { className: 'btn main', onclick: () => goShopping(r) }, icon('bag'), 'Ir a comprar'),
+        onlyLink(r) ? h('a', { className: 'btn main', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, `Abrir en ${r.site}`, icon('arrow')) : h('button', { className: 'btn main', onclick: () => goShopping(r) }, icon('bag'), 'Ir a comprar'),
         h('button', { className: 'btn', onclick: () => { ui.editing = true; render(); } }, 'Editar'),
         h('button', { className: 'btn danger', onclick: run(async () => {
           if (!await ask({ title: '¿Borrar esta receta?', text: `"${r.title}"${list ? ' y su lista de la compra' : ''} se borrará para siempre.`, ok: 'Borrar receta', danger: true })) return;
@@ -325,8 +328,14 @@ function recipePage(id) {
 
 function missing(r) {
   const ta = h('textarea', { rows: 6, placeholder: 'Ingredientes:\n200 g de harina\n3 huevos\n…' });
-  return h('section', { className: 'part missing' }, h('h2', {}, 'No he encontrado los ingredientes'),
-    h('p', {}, `La publicación no los trae por escrito; puede que solo se digan en el vídeo o estén en un comentario. Pega aquí el texto y separo los ingredientes de los pasos.`),
+  const retry = run(async e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Leyendo…';
+    try { const { recipe } = await api('POST', `retry/${r.id}`); put('recipes', recipe); toast(onlyLink(recipe) ? 'Sigue sin traer los ingredientes' : 'Receta completada'); }
+    finally { if (route().id === r.id && !ui.editing) render(); }
+  });
+  return h('section', { className: 'part missing' }, h('h2', {}, r.unread ? 'El enlace está guardado' : 'No he encontrado los ingredientes'),
+    r.unread && [h('p', {}, `No he podido leer la receta. ${r.unread}`), h('button', { className: 'btn', style: 'margin-bottom:20px', onclick: retry }, 'Volver a intentarlo')],
+    h('p', {}, r.unread ? 'Si tienes el texto de la receta, pégalo aquí y separo los ingredientes de los pasos. Para ponerle otro nombre, pulsa Editar.' : 'La publicación no los trae por escrito; puede que solo se digan en el vídeo o estén en un comentario. Pega aquí el texto y separo los ingredientes de los pasos.'),
     h('label', {}, 'Texto de la receta', ta),
     h('button', { className: 'btn main', onclick: run(async () => {
       const x = await api('POST', 'parse', { text: ta.value });

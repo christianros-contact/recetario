@@ -83,6 +83,16 @@ export function normalizeLink(input) {
   return u.href;
 }
 
+// Lo que se guarda cuando la publicación no se deja leer: el enlace y un nombre sacado de él.
+export function bareLink(link) {
+  const u = new URL(link), site = siteOf(u.hostname);
+  let slug = u.pathname.split('/').filter(Boolean).pop() || '';
+  try { slug = decodeURIComponent(slug); } catch { /* se usa tal cual */ }
+  slug = slug.replace(/\.\w{2,5}$/, '');
+  const words = SITES.some(([n]) => n === site) || !/^\p{L}+(?:[-_]\p{L}+)+$/u.test(slug) ? '' : slug.replace(/[-_]+/g, ' ');
+  return { site, title: words ? words[0].toUpperCase() + words.slice(1) : `Enlace de ${site}`, ingredients: [], steps: [], minutes: 0, timeBy: 'aprox', foreign: false, text: '', image: '' };
+}
+
 export async function extract(link, follow = true) {
   let page;
   try { page = await getHtml(link); }

@@ -1,6 +1,6 @@
 // Lo que hace la app con las recetas. Lo usan el servidor del ordenador y la versión web.
-import { extract, normalizeLink } from './extract.mjs';
-import { downloadImage } from './red.mjs';
+import { extract, normalizeLink, bareLink } from './extract.mjs';
+import { downloadImage, LinkError } from './red.mjs';
 import { guessMinutes } from './parse.mjs';
 import { readRecipe, toSpanish } from './idioma.mjs';
 
@@ -23,6 +23,10 @@ export function makeRoutes({ data, save, putImage, dropImage }) {
   // Si el enlace ya estaba guardado, se añade a la carpeta elegida.
   const known = async (r, key) => { if (isFolder(key) && !r.folderIds.includes(key)) { setFolder(r, key, true); await save(); } return { recipe: r, duplicate: true }; };
   const setAside = (r, gone) => { r.folderIds = r.folderIds.filter(x => !gone.includes(x)); };
+  const addImage = async (r, src) => {
+    if (!src) return;
+    try { const img = await downloadImage(src); if (img) r.image = await putImage(r.id, img); } catch (e) { console.warn('Imagen no guardada:', e.message); }
+  };
   const buildItems = r => {
     let group = '';
     return r.ingredients.flatMap(t => {
@@ -37,19 +41,32 @@ export function makeRoutes({ data, save, putImage, dropImage }) {
       const url = normalizeLink(b.url);
       const dup = data().recipes.find(r => r.url === url);
       if (dup) return known(dup, b.folderId);
-      const x = await extract(url);
+      // Aunque la publicación no se pueda leer, el enlace se guarda siempre.
+      let x, unread = '';
+      try { x = await extract(url); }
+      catch (e) { if (!(e instanceof LinkError)) console.error(e); x = bareLink(url); unread = e instanceof LinkError ? e.message : 'No he podido leer esa página.'; }
       const again = data().recipes.find(r => r.url === url);
       if (again) return known(again, b.folderId);
       const recipe = { id: id(), url, site: x.site, title: x.title, folderIds: isFolder(b.folderId) ? [b.folderId] : [], ingredients: x.ingredients, steps: x.steps, minutes: x.minutes, timeBy: x.timeBy, fav: false, foreign: x.foreign, text: x.text, image: '', createdAt: new Date().toISOString() };
-      if (x.image) {
-        try {
-          const img = await downloadImage(x.image);
-          if (img) recipe.image = await putImage(recipe.id, img);
-        } catch (e) { console.warn('Imagen no guardada:', e.message); }
-      }
+      if (unread) recipe.unread = unread;
+      await addImage(recipe, x.image);
       data().recipes.unshift(recipe);
       await save();
       return { recipe };
+    },
+    // Vuelve a leer un enlace que se guardó sin ingredientes. No pisa lo que ya haya escrito la persona.
+    'POST retry': async (_, key) => {
+      const url = need(data().recipes, key, 'Esta receta').url, x = await extract(url);
+      const r = need(data().recipes, key, 'Esta receta');
+      if (r.title === bareLink(url).title) r.title = x.title;
+      if (!r.ingredients.length) { r.ingredients = x.ingredients; r.foreign = x.foreign; }
+      if (!r.steps.length) r.steps = x.steps;
+      if (!r.minutes) { r.minutes = x.minutes; r.timeBy = x.timeBy; }
+      r.text ||= x.text;
+      delete r.unread;
+      if (!r.image) await addImage(r, x.image);
+      await save();
+      return { recipe: r };
     },
     'PATCH recipes': async (b, key) => {
       const r = need(data().recipes, key, 'Esta receta');
