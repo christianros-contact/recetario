@@ -10,7 +10,7 @@ const ERRORS = {
   'auth/wrong-password': 'Correo o contraseña incorrectos.', 'auth/user-not-found': 'No hay ninguna cuenta con ese correo.', 'auth/too-many-requests': 'Demasiados intentos. Espera un poco y vuelve a probar.', 'auth/network-request-failed': 'Sin conexión. Revisa tu internet.',
 };
 const h = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids.filter(Boolean)); return el; };
-const load = f => new Promise((ok, ko) => document.head.append(h('script', { src: SDK + f, onload: ok, onerror: () => ko(new Error('Sin conexión. Revisa tu internet y vuelve a abrir la app.')) })));
+const load = f => new Promise((ok, ko) => document.head.append(h('script', { crossOrigin: 'anonymous', src: SDK + f, onload: ok, onerror: () => ko(new Error('Sin conexión. Revisa tu internet y vuelve a abrir la app.')) })));
 
 let auth, store, user, col, stop, onChange = () => {};
 const docs = new Map();   // id del documento -> { json, value }
