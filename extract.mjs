@@ -103,6 +103,8 @@ export async function extract(link, follow = true) {
       text = parts.length >= (item.desc || '').length ? parts : item.desc;
       image = item.video?.originCover || item.video?.cover || item.imagePost?.images?.[0]?.imageURL?.urlList?.[0] || image;
     } catch {
+      // Un enlace roto acaba en la portada de TikTok, con el vídeo de otra persona.
+      if (!/\/(?:video|photo)\/\d/.test(page.url)) throw new LinkError('TikTok no encuentra ese vídeo. Copia otra vez el enlace.');
       text = jsonString(html, 'desc') || meta['og:description'] || '';
       try { const o = await getJson(`https://www.tiktok.com/oembed?url=${encodeURIComponent(page.url)}`); text ||= o.title || ''; image ||= o.thumbnail_url || ''; } catch { /* sin datos extra */ }
     }
